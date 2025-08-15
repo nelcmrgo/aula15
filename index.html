@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Avaliação para Professores</title>
+    <!-- Incluindo a fonte Inter do Google Fonts para um design moderno -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <!-- Incluindo o Tailwind CSS para estilização rápida e responsiva -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Estilos personalizados */
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #1f2937, #111827);
+        }
+        .container {
+            background-color: #ffffff;
+            border-radius: 1.5rem;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            padding: 3rem;
+        }
+        .input-field, .select-field {
+            border-color: #d1d5db;
+            transition: all 0.2s ease;
+        }
+        .input-field:focus, .select-field:focus {
+            outline: none;
+            border-color: #4f46e5;
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.3);
+        }
+        .report-card-table th, .report-card-table td {
+            border: 1px solid #e5e7eb;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+    <div class="max-w-6xl w-full container">
+        <header class="text-center mb-10">
+            <h1 class="text-4xl font-extrabold text-gray-900 mb-2">Sistema de Boletim Online</h1>
+            <p class="text-gray-600 text-lg">Gerencie e visualize as notas dos alunos por curso e turma.</p>
+        </header>
+        
+        <form id="grade-form" class="space-y-8">
+            <!-- Seleção de Curso e Turma -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div>
+                    <label for="course" class="block text-sm font-semibold text-gray-700 mb-1">Curso Técnico</label>
+                    <select id="course" class="select-field block w-full pl-3 pr-10 py-2 text-base rounded-lg">
+                        <!-- Opcões de cursos serão preenchidas via JavaScript -->
+                    </select>
+                </div>
+                <div>
+                    <label for="room" class="block text-sm font-semibold text-gray-700 mb-1">Turma</label>
+                    <select id="room" class="select-field block w-full pl-3 pr-10 py-2 text-base rounded-lg" disabled>
+                        <option value="">Selecione um curso primeiro</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="student" class="block text-sm font-semibold text-gray-700 mb-1">Aluno</label>
+                    <select id="student" class="select-field block w-full pl-3 pr-10 py-2 text-base rounded-lg" disabled>
+                        <option value="">Selecione uma turma primeiro</option>
+                    </select>
+                </div>
+            </div>
+        </form>
+
+        <!-- Seção de Boletim (Inicialmente oculta) -->
+        <div id="report-card-section" class="mt-10 hidden">
+            <div class="bg-gray-50 p-6 rounded-xl shadow-md border border-gray-200">
+                <h2 class="text-2xl font-bold text-gray-800 mb-4">Boletim do Aluno</h2>
+                <div class="overflow-x-auto">
+                    <table class="w-full report-card-table table-auto border-collapse bg-white rounded-lg">
+                        <thead>
+                            <tr class="bg-gray-100">
+                                <th class="px-4 py-2 text-left text-sm font-semibold text-gray-600">Matéria</th>
+                                <th class="px-4 py-2 text-center text-sm font-semibold text-gray-600">Nota 1</th>
+                                <th class="px-4 py-2 text-center text-sm font-semibold text-gray-600">Nota 2</th>
+                                <th class="px-4 py-2 text-center text-sm font-semibold text-gray-600">Nota 3</th>
+                                <th class="px-4 py-2 text-left text-sm font-semibold text-gray-600">Média</th>
+                                <th class="px-4 py-2 text-left text-sm font-semibold text-gray-600">Conceito</th>
+                            </tr>
+                        </thead>
+                        <tbody id="report-card-body">
+                            <!-- Linhas do boletim serão geradas via JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal para mensagens de erro -->
+        <div id="error-modal" class="hidden fixed inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center p-4">
+            <div class="bg-white rounded-lg shadow-xl p-8 max-w-sm w-full">
+                <div class="text-center">
+                    <h3 class="text-xl font-bold text-gray-900">Erro de Validação</h3>
+                    <div class="mt-4">
+                        <p id="error-message" class="text-gray-600"></p>
+                    </div>
+                    <div class="mt-6">
+                        <button id="close-modal" class="w-full px-6 py-3 bg-red-500 text-white font-bold rounded-lg shadow-md hover:bg-red-600">
+                            Fechar
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Dados do sistema
+        const systemData = {
+            subjects: [
+                'Matemática', 'Português', 'História', 'Geografia',
+                'Física', 'Biologia', 'Artes', 'Química', 'Sociologia'
+            ],
+            courses: [
+                {
+                    name: 'Informática',
+                    rooms: [
+                        { name: '1A de Informática', students: [] },
+                        { name: '2A de Informática', students: [] },
+                        { name: '3A de Informática', students: [] }
+                    ]
+                },
+                {
+                    name: 'Desenvolvimento de Sistemas',
+                    rooms: [
+                        { name: '1A de DS', students: [] },
+                        { name: '2A de DS', students: [] },
+                        { name: '3A de DS', students: [] }
+                    ]
+                },
+                {
+                    name: 'Linguagens de Programação',
+                    rooms: [
+                        { name: '1A de LP', students: [] },
+                        { name: '2A de LP', students: [] },
+                        { name: '3A de LP', students: [] }
+                    ]
+                }
+            ]
+        };
+
+        // Função para preencher os alunos com dados simulados
+        function populateStudents() {
+            systemData.courses.forEach(course => {
+                course.rooms.forEach(room => {
+                    for (let i = 1; i <= 40; i++) {
+                        room.students.push({
+                            name: `Aluno ${i}`,
+                            grades: {} // grades por matéria
+                        });
+                    }
+                    // Adicionando algumas notas de exemplo para teste
+                    const firstStudent = room.students[0];
+                    firstStudent.grades['Matemática'] = [7.5, 8.0, 9.2];
+                    firstStudent.grades['Física'] = [6.0, 7.5, 8.0];
+                    firstStudent.grades['História'] = [9.0, 9.5, 10.0];
+                });
+            });
+        }
+        
+        populateStudents();
+
+        // Referências para os elementos do DOM
+        const courseSelect = document.getElementById('course');
+        const roomSelect = document.getElementById('room');
+        const studentSelect = document.getElementById('student');
+        const reportCardSection = document.getElementById('report-card-section');
+        const reportCardBody = document.getElementById('report-card-body');
+        const errorModal = document.getElementById('error-modal');
+        const errorMessage = document.getElementById('error-message');
+        const closeModalBtn = document.getElementById('close-modal');
+
+        // Função para calcular a média
+        function calculateAverage(gradesArray) {
+            if (!gradesArray || gradesArray.length === 0) return 'N/A';
+            const sum = gradesArray.reduce((acc, current) => acc + current, 0);
+            return (sum / gradesArray.length).toFixed(2);
+        }
+
+        // Função para determinar o conceito
+        function getConcept(average) {
+            if (average === 'N/A') return 'Sem notas';
+            if (average < 6) return 'I (Insatisfatório)';
+            if (average < 8) return 'R (Regular)';
+            if (average < 9) return 'B (Bom)';
+            return 'MB (Muito Bom)';
+        }
+
+        // Função para popular um dropdown
+        function populateDropdown(dropdown, items) {
+            dropdown.innerHTML = '';
+            items.forEach(item => {
+                const option = document.createElement('option');
+                option.value = item;
+                option.textContent = item;
+                dropdown.appendChild(option);
+            });
+            dropdown.selectedIndex = -1; // Seleção inicial vazia
+        }
+
+        // Renderiza a tabela do boletim para o aluno selecionado
+        function renderReportCard(student) {
+            reportCardBody.innerHTML = ''; // Limpa a tabela
+            
+            systemData.subjects.forEach(subject => {
+                const grades = student.grades[subject] || []; // Obtém as notas, ou um array vazio
+                const average = calculateAverage(grades);
+                const concept = getConcept(average);
+
+                const row = document.createElement('tr');
+                row.className = 'hover:bg-gray-50';
+
+                // Célula da matéria
+                const subjectCell = document.createElement('td');
+                subjectCell.className = 'px-4 py-2 text-left text-sm font-medium text-gray-800';
+                subjectCell.textContent = subject;
+
+                // Células das notas (inputs editáveis)
+                const gradesCells = Array.from({ length: 3 }, (_, i) => {
+                    const cell = document.createElement('td');
+                    cell.className = 'px-2 py-2 text-center text-sm text-gray-800';
+                    const input = document.createElement('input');
+                    input.type = 'number';
+                    input.className = 'w-16 text-center border rounded-md focus:outline-none focus:ring-1 focus:ring-indigo-500';
+                    input.min = '0';
+                    input.max = '10';
+                    input.step = '0.1';
+                    input.value = grades[i] !== undefined ? grades[i] : '';
+                    
+                    // Event listener para atualizar a nota quando o valor muda
+                    input.addEventListener('change', (e) => {
+                        const newGrade = parseFloat(e.target.value);
+                        if (isNaN(newGrade) || newGrade < 0 || newGrade > 10) {
+                            showModal('Por favor, insira uma nota válida entre 0 e 10.');
+                            e.target.value = ''; // Limpa o campo inválido
+                            return;
+                        }
+                        if (!student.grades[subject]) {
+                            student.grades[subject] = [];
+                        }
+                        student.grades[subject][i] = newGrade;
+                        // Força a re-renderização da linha para atualizar média e conceito
+                        renderReportCardRow(row, subject, student.grades[subject]);
+                    });
+
+                    cell.appendChild(input);
+                    return cell;
+                });
+
+                // Célula da média
+                const averageCell = document.createElement('td');
+                averageCell.className = 'px-4 py-2 text-left text-sm text-gray-800 font-bold';
+                averageCell.textContent = average;
+
+                // Célula do conceito
+                const conceptCell = document.createElement('td');
+                conceptCell.className = `px-4 py-2 text-left text-sm font-semibold text-gray-800`;
+                conceptCell.textContent = concept;
+                if (concept === 'I (Insatisfatório)') conceptCell.classList.add('text-red-500');
+                else if (concept === 'R (Regular)') conceptCell.classList.add('text-yellow-500');
+                else if (concept === 'B (Bom)') conceptCell.classList.add('text-green-500');
+                else if (concept === 'MB (Muito Bom)') conceptCell.classList.add('text-blue-600');
+
+                // Adiciona as células à linha
+                row.appendChild(subjectCell);
+                gradesCells.forEach(cell => row.appendChild(cell));
+                row.appendChild(averageCell);
+                row.appendChild(conceptCell);
+
+                reportCardBody.appendChild(row);
+            });
+            reportCardSection.classList.remove('hidden');
+        }
+
+        // Função auxiliar para re-renderizar uma linha da tabela
+        function renderReportCardRow(rowElement, subject, grades) {
+            const average = calculateAverage(grades);
+            const concept = getConcept(average);
+
+            // Atualiza as células da média e do conceito
+            const averageCell = rowElement.querySelector('td:nth-child(5)');
+            const conceptCell = rowElement.querySelector('td:nth-child(6)');
+
+            averageCell.textContent = average;
+
+            conceptCell.textContent = concept;
+            conceptCell.className = `px-4 py-2 text-left text-sm font-semibold text-gray-800`;
+            if (concept === 'I (Insatisfatório)') conceptCell.classList.add('text-red-500');
+            else if (concept === 'R (Regular)') conceptCell.classList.add('text-yellow-500');
+            else if (concept === 'B (Bom)') conceptCell.classList.add('text-green-500');
+            else if (concept === 'MB (Muito Bom)') conceptCell.classList.add('text-blue-600');
+        }
+
+        // Lógica de inicialização da página
+        function initialize() {
+            populateDropdown(courseSelect, systemData.courses.map(c => c.name));
+
+            courseSelect.addEventListener('change', () => {
+                const selectedCourseName = courseSelect.value;
+                const selectedCourse = systemData.courses.find(c => c.name === selectedCourseName);
+                if (selectedCourse) {
+                    populateDropdown(roomSelect, selectedCourse.rooms.map(r => r.name));
+                    roomSelect.disabled = false;
+                    studentSelect.disabled = true;
+                    reportCardSection.classList.add('hidden');
+                }
+            });
+
+            roomSelect.addEventListener('change', () => {
+                const selectedCourseName = courseSelect.value;
+                const selectedCourse = systemData.courses.find(c => c.name === selectedCourseName);
+                const selectedRoomName = roomSelect.value;
+                if (selectedCourse && selectedRoomName) {
+                    const selectedRoom = selectedCourse.rooms.find(r => r.name === selectedRoomName);
+                    populateDropdown(studentSelect, selectedRoom.students.map(s => s.name));
+                    studentSelect.disabled = false;
+                    reportCardSection.classList.add('hidden');
+                }
+            });
+            
+            studentSelect.addEventListener('change', () => {
+                const selectedCourseName = courseSelect.value;
+                const selectedCourse = systemData.courses.find(c => c.name === selectedCourseName);
+                const selectedRoomName = roomSelect.value;
+                const selectedStudentName = studentSelect.value;
+                if (selectedCourse && selectedRoomName && selectedStudentName) {
+                    const selectedRoom = selectedCourse.rooms.find(r => r.name === selectedRoomName);
+                    const selectedStudent = selectedRoom.students.find(s => s.name === selectedStudentName);
+                    if (selectedStudent) {
+                        renderReportCard(selectedStudent);
+                    }
+                }
+            });
+        }
+        
+        initialize();
+
+        // Função para mostrar o modal de erro
+        function showModal(message) {
+            errorMessage.innerText = message;
+            errorModal.classList.remove('hidden');
+        }
+
+        // Event listener para fechar o modal
+        closeModalBtn.addEventListener('click', () => {
+            errorModal.classList.add('hidden');
+        });
+    </script>
+</body>
+</html>
