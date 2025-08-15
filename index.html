@@ -40,7 +40,7 @@
     <div class="max-w-6xl w-full container">
         <header class="text-center mb-10">
             <h1 class="text-4xl font-extrabold text-gray-900 mb-2">Sistema de Boletim Online</h1>
-            <p class="text-gray-600 text-lg">Gerencie e visualize as notas dos alunos por curso e turma.</p>
+            <p class="text-gray-600 text-lg">Gerencie e visualize as notas e frequência dos alunos.</p>
         </header>
         
         <form id="grade-form" class="space-y-8">
@@ -70,7 +70,19 @@
         <!-- Seção de Boletim (Inicialmente oculta) -->
         <div id="report-card-section" class="mt-10 hidden">
             <div class="bg-gray-50 p-6 rounded-xl shadow-md border border-gray-200">
-                <h2 class="text-2xl font-bold text-gray-800 mb-4">Boletim do Aluno</h2>
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-2xl font-bold text-gray-800">Boletim do Aluno</h2>
+                    <div class="flex items-center gap-4">
+                        <label for="frequency-input" class="block text-sm font-semibold text-gray-700">Frequência (%)</label>
+                        <input type="number" id="frequency-input" class="input-field w-24 text-center rounded-lg" min="0" max="100" step="1">
+                        <button id="save-frequency-btn" class="px-4 py-2 bg-indigo-500 text-white font-semibold rounded-lg hover:bg-indigo-600 transition-colors">Salvar</button>
+                    </div>
+                </div>
+                
+                <div id="frequency-display" class="text-lg font-bold text-gray-700 mb-4">
+                    Frequência Total: <span id="frequency-value" class="text-indigo-600">N/A</span>
+                </div>
+
                 <div class="overflow-x-auto">
                     <table class="w-full report-card-table table-auto border-collapse bg-white rounded-lg">
                         <thead>
@@ -151,7 +163,8 @@
                     for (let i = 1; i <= 40; i++) {
                         room.students.push({
                             name: `Aluno ${i}`,
-                            grades: {} // grades por matéria
+                            grades: {}, // grades por matéria
+                            frequency: Math.floor(Math.random() * 100) // Frequência simulada
                         });
                     }
                     // Adicionando algumas notas de exemplo para teste
@@ -174,6 +187,11 @@
         const errorModal = document.getElementById('error-modal');
         const errorMessage = document.getElementById('error-message');
         const closeModalBtn = document.getElementById('close-modal');
+        const frequencyInput = document.getElementById('frequency-input');
+        const saveFrequencyBtn = document.getElementById('save-frequency-btn');
+        const frequencyValueSpan = document.getElementById('frequency-value');
+
+        let currentStudent = null;
 
         // Função para calcular a média
         function calculateAverage(gradesArray) {
@@ -193,14 +211,13 @@
 
         // Função para popular um dropdown
         function populateDropdown(dropdown, items) {
-            dropdown.innerHTML = '';
+            dropdown.innerHTML = '<option value="">-- Selecione --</option>';
             items.forEach(item => {
                 const option = document.createElement('option');
                 option.value = item;
                 option.textContent = item;
                 dropdown.appendChild(option);
             });
-            dropdown.selectedIndex = -1; // Seleção inicial vazia
         }
 
         // Renderiza a tabela do boletim para o aluno selecionado
@@ -240,12 +257,12 @@
                             e.target.value = ''; // Limpa o campo inválido
                             return;
                         }
-                        if (!student.grades[subject]) {
-                            student.grades[subject] = [];
+                        if (!currentStudent.grades[subject]) {
+                            currentStudent.grades[subject] = [];
                         }
-                        student.grades[subject][i] = newGrade;
+                        currentStudent.grades[subject][i] = newGrade;
                         // Força a re-renderização da linha para atualizar média e conceito
-                        renderReportCardRow(row, subject, student.grades[subject]);
+                        renderReportCardRow(row, subject, currentStudent.grades[subject]);
                     });
 
                     cell.appendChild(input);
@@ -328,13 +345,39 @@
                 const selectedCourse = systemData.courses.find(c => c.name === selectedCourseName);
                 const selectedRoomName = roomSelect.value;
                 const selectedStudentName = studentSelect.value;
+
                 if (selectedCourse && selectedRoomName && selectedStudentName) {
                     const selectedRoom = selectedCourse.rooms.find(r => r.name === selectedRoomName);
-                    const selectedStudent = selectedRoom.students.find(s => s.name === selectedStudentName);
-                    if (selectedStudent) {
-                        renderReportCard(selectedStudent);
+                    const studentIndex = selectedRoom.students.findIndex(s => s.name === selectedStudentName);
+                    
+                    if (studentIndex > -1) {
+                        currentStudent = selectedRoom.students[studentIndex];
+                        renderReportCard(currentStudent);
+                        // Atualiza o campo de input da frequência com o valor do aluno
+                        frequencyInput.value = currentStudent.frequency;
+                        // Atualiza o display de frequência
+                        frequencyValueSpan.textContent = `${currentStudent.frequency}%`;
                     }
+                } else {
+                    reportCardSection.classList.add('hidden');
+                    currentStudent = null;
                 }
+            });
+            
+            // Evento para salvar a frequência
+            saveFrequencyBtn.addEventListener('click', () => {
+                if (!currentStudent) {
+                    showModal('Por favor, selecione um aluno primeiro.');
+                    return;
+                }
+                const newFrequency = parseFloat(frequencyInput.value);
+                if (isNaN(newFrequency) || newFrequency < 0 || newFrequency > 100) {
+                    showModal('Por favor, insira uma frequência válida entre 0 e 100.');
+                    return;
+                }
+                currentStudent.frequency = newFrequency;
+                frequencyValueSpan.textContent = `${newFrequency}%`;
+                showModal('Frequência salva com sucesso!');
             });
         }
         
